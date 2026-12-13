@@ -1,0 +1,384 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage[margin=2.3cm]{geometry}
+\graphicspath{{resultats/}}
+\captionsetup{font=small,labelfont=bf}
+
+\title{Devoir maison --- Auto-encodeurs et VAE\\Partie C : r\'eponses (MNIST, Google Colab)}
+\author{Master IAA --- Module IA g\'en\'erative}
+\date{}
+
+\newcommand{\nats}{\,nats}
+\newcommand{\cel}[1]{\textit{(cellule : #1)}}
+
+\begin{document}
+\maketitle
+
+\paragraph{Conditions d'exp\'erience.}
+MNIST binaris\'e (seuil 0,5), 60\,000 images d'entra\^inement et 10\,000 de test.
+Architecture 784--512--256--$m$ (sym\'etrique pour le d\'ecodeur), ReLU, Adam ($10^{-3}$),
+lots de 128, 20 \'epoques, graine 0, une seule ex\'ecution par exp\'erience.
+Toutes les valeurs ci-dessous viennent des sorties du carnet
+\texttt{devoir2\_ae\_vae\_complete.ipynb} ; chaque r\'esultat indique la cellule qui le produit.
+
+% =====================================================================
+\section{Exercice 6 --- Auto-encodeur, ACP et d\'ebruitage}
+
+\subsection*{6.1 Reconstructions}
+La classe \texttt{AE} et la perte (entropie crois\'ee binaire somm\'ee sur les 784 pixels,
+moyenn\'ee sur le lot, cible = image propre) sont compl\'et\'ees dans le script.
+L'AE a \'et\'e entra\^in\'e pour $m=2$ et $m=16$ ; la perte d'entra\^inement finale vaut
+$122{,}87$ nats/image pour $m=2$ et $40{,}66$ nats/image pour $m=16$.
+\cel{Exercice 6, \texttt{ae --m 2} et \texttt{ae --m 16}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{ae_m2_reconstructions.png}\\[2pt]
+\includegraphics[width=0.78\linewidth]{ae_m16_reconstructions.png}
+\caption{Dix images de test : ligne 1 = original, ligne 2 = AE, ligne 3 = ACP de m\^eme dimension.
+Haut : $m=2$. Bas : $m=16$.}
+\end{figure}
+
+\subsection*{6.2 AE contre ACP}
+\begin{table}[H]
+\centering
+\begin{tabular}{crrr}
+\toprule
+$m$ & EQM test AE & EQM test ACP & Gain de l'AE\\
+\midrule
+2  & 0,0514 & 0,0736 & $-30\,\%$\\
+16 & 0,0171 & 0,0420 & $-59\,\%$\\
+\bottomrule
+\end{tabular}
+\caption{EQM de test (moyenne sur pixels et images). \cel{Exercice 6, tableau des questions 6.2 et 6.4}}
+\end{table}
+
+\textbf{Commentaire.}
+L'exercice~1 montre qu'un auto-encodeur \emph{lin\'eaire} ne peut pas faire mieux que le sous-espace
+de l'ACP : c'est le meilleur choix \emph{lin\'eaire} pour l'EQM.
+Notre AE est non lin\'eaire (ReLU) et bat l'ACP aux deux dimensions, car il peut suivre une
+vari\'et\'e courbe au lieu d'un sous-espace plat. L'\'ecart se creuse quand $m$ augmente
+($-30\,\%$ puis $-59\,\%$) : avec 16 coordonn\'ees le r\'eseau a assez de place pour d\'ecrire les
+formes de chiffres, alors que l'ACP reste limit\'ee \`a une combinaison lin\'eaire de 16 images types.
+Sur la figure, les reconstructions de l'ACP sont des superpositions floues de plusieurs chiffres,
+celles de l'AE sont nettes pour $m=16$. M\^eme avec $m=2$ l'AE se trompe parfois (un 4 devient un 9,
+un 5 devient un 2). Remarque : l'AE est entra\^in\'e avec l'entropie crois\'ee et non avec l'EQM,
+et il gagne quand m\^eme sur l'EQM.
+
+\subsection*{6.3 Nuage des codes ($m=2$)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\linewidth]{ae_m2_latent.png}
+\caption{Codes de test de l'AE ($m=2$), color\'es par chiffre. \cel{Exercice 6, \texttt{ae --m 2}}}
+\end{figure}
+Certaines classes sont bien s\'epar\'ees : les 1 forment un grand groupe \`a droite, les 7 une bande
+verticale vers le bas, les 0 un groupe \`a gauche. En revanche la plupart des autres chiffres
+(2, 3, 4, 5, 6, 8, 9) sont entass\'es au centre et se m\'elangent. L'\'echelle est tr\`es \'etal\'ee
+(de $-40$ \`a $+60$) et le nuage est irr\'egulier, avec de grands vides : rien n'impose \`a ce
+code une forme ou une \'echelle.
+
+\subsection*{6.4 D\'ebruitage}
+\texttt{corrompre} est compl\'et\'ee : bruit gaussien d'\'ecart-type $0{,}5$ suivi d'un \'ecr\^etage dans
+$[0,1]$, ou masquage de 50\,\% des pixels. \cel{Exercice 6, \texttt{dae --bruit gauss} et \texttt{dae --bruit masque}}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Corruption ($m=16$) & EQM entr\'ee corrompue & EQM sortie\\
+\midrule
+Bruit gaussien ($\sigma=0{,}5$) & 0,1152 & 0,0258\\
+Masquage de 50\,\% des pixels   & 0,0672 & 0,0245\\
+\bottomrule
+\end{tabular}
+\caption{EQM de test avant et apr\`es d\'ebruitage.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{dae_m16_gauss.png}\\[2pt]
+\includegraphics[width=0.78\linewidth]{dae_m16_masque.png}
+\caption{Ligne 1 = propre, ligne 2 = corrompu, ligne 3 = d\'ebruit\'e. Haut : bruit gaussien. Bas : masquage.}
+\end{figure}
+
+\textbf{Quelle corruption est la plus difficile ?}
+Les chiffres sont presque tous retrouv\'es dans les deux cas, et l'EQM finale est presque la m\^eme
+(0,0258 contre 0,0245) ; les chiffres ne permettent donc pas de trancher nettement.
+L'erreur est divis\'ee par 4,5 pour le bruit gaussien et seulement par 2,7 pour le masquage.
+Je dirais que le masquage est plus difficile, pour une raison de fond : un pixel masqu\'e est mis \`a~0,
+donc il ressemble \`a du fond, et l'information de ce pixel est perdue ; le r\'eseau doit deviner les
+morceaux de trait manquants \`a partir de ce qu'il sait des chiffres (voir les traits cass\'es de la
+ligne~2). Avec le bruit gaussien, chaque pixel garde une trace du signal et le bruit, ind\'ependant d'un pixel
+\`a l'autre, se moyenne. Le niveau de d\'epart plus bas du masquage vient surtout du fait que
+seuls les pixels \`a~1 (environ 13\,\% des pixels) peuvent \^etre abim\'es.
+
+% =====================================================================
+\section{Exercice 7 --- Auto-encodeur variationnel}
+
+\subsection*{7.1 et 7.2 Classe VAE, perte et test de bon sens}
+Le VAE contient un corps commun, deux t\^etes lin\'eaires ($\mu$ et $\log\sigma^2$), la
+reparam\'etrisation $z=\mu+\sigma\odot\varepsilon$ avec $\varepsilon\sim\mathcal N(0,I)$, et la perte
+\[
+\mathcal L_\beta(x)= \underbrace{-\log p_\theta(x\mid z)}_{\text{reconstruction}}
++\beta\,\underbrace{\mathrm{KL}\!\left(q_\phi(z\mid x)\,\|\,\mathcal N(0,I)\right)}_{=\ \frac12\sum_{u}(\mu_u^2+\sigma_u^2-1-\log\sigma_u^2)} ,
+\]
+en nats par image. \textbf{Test de bon sens} \`a l'initialisation (test) : $m=2$ : reconstruction $544{,}11$ et KL $0{,}00$ ;
+$m=16$ : reconstruction $543{,}54$ et KL $0{,}05$. On attendait $784\log 2\approx 543$ et une KL proche de~0 : le test est r\'eussi.
+\cel{Exercice 7, d\'ebut des sorties de \texttt{vae --m 2} et \texttt{vae --m 16}}
+
+\subsection*{7.3 Entra\^inement ($\beta=1$)}
+\begin{table}[H]
+\centering
+\begin{tabular}{crrr}
+\toprule
+$m$ & Reconstruction & KL & $-\mathcal L$ (=$-$ELBO)\\
+\midrule
+2  & 128,87 & 6,85  & 135,72\\
+16 & 60,77  & 22,68 & 83,45\\
+\bottomrule
+\end{tabular}
+\caption{Valeurs de test, en nats par image. \cel{Exercice 7, tableau des questions 7.3 et 7.5}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\linewidth]{vae_m2_b1_courbes.png}\\[2pt]
+\includegraphics[width=0.74\linewidth]{vae_m16_b1_courbes.png}
+\caption{Courbes d'apprentissage (train et test). Haut : $m=2$. Bas : $m=16$.}
+\end{figure}
+
+\textbf{\'Evolution des deux termes.}
+La reconstruction baisse (test : $157{,}2\to128{,}9$ pour $m=2$ ; $112{,}5\to60{,}7$ pour $m=16$)
+et la KL monte (test : $5{,}1\to6{,}9$ ; $14{,}6\to22{,}7$). Au d\'ebut le code est presque
+ind\'ependant de $x$ (KL proche de 0) et l'on ne peut pas bien reconstruire. En apprenant, l'encodeur
+met de l'information sur $x$ dans $z$, ce qui rapproche la reconstruction de l'image, mais
+\'eloigne $q_\phi(z\mid x)$ de la loi a priori : la KL augmente. Le terme de KL joue le r\^ole de
+«\,prix\,» de cette information. La somme $-\mathcal L$ baisse nettement ($162{,}2\to135{,}8$ ;
+$127{,}0\to83{,}4$), car le gain en reconstruction est bien plus grand que le co\^ut en KL.
+Les courbes train et test restent proches : pas de sur-apprentissage visible. Les courbes
+descendent encore \`a l'\'epoque 20, l'entra\^inement n'est donc pas totalement termin\'e.
+
+\subsection*{7.4 Espace latent ($m=2$) et g\'en\'eration ($m=16$)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.52\linewidth]{vae_m2_b1_latent.png}
+\caption{Moyennes $\mu_\phi(x)$ de test du VAE, $m=2$, color\'ees par chiffre.}
+\end{figure}
+
+\textbf{Comparaison avec l'AE.} Les moyennes du VAE sont concentr\'ees autour de~0 (de $-4$ \`a $+4$)
+au lieu d'\^etre \'etal\'ees de $-40$ \`a $+60$, comme si l'on suivait une loi $\mathcal N(0,I)$ : c'est
+l'effet de la KL. Il y a peu de vides, et les classes sont ordonn\'ees de fa\c{c}on continue (les 1 \`a
+gauche, les 0 en haut \`a droite, les 7 en bas). Les classes se chevauchent davantage que pour l'AE : le
+VAE sacrifie un peu de s\'eparation pour avoir un espace r\'egulier.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.58\linewidth]{vae_m2_b1_variete.png}
+\caption{Grille de d\'ecodage ($m=2$) : $15\times15$ points $z$ r\'epartis selon les quantiles de $\mathcal N(0,1)$.}
+\end{figure}
+
+\textbf{Grille de d\'ecodage.} Chaque point de la grille donne un chiffre lisible, sans zone
+absurde, et les chiffres changent de fa\c{c}on progressive (par exemple $5\to6\to0$ en haut, $8\to3\to2$ au
+centre). Les zones de passage entre deux chiffres sont un peu floues. Cela montre que
+le d\'ecodeur est utilisable sur tout l'espace de la loi a priori, ce que l'AE ne garantit pas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.60\linewidth]{vae_m16_b1_echantillons.png}
+\caption{64 images g\'en\'er\'ees avec $z\sim\mathcal N(0,I)$ ($m=16$, $\beta=1$). \cel{Exercice 7, \texttt{vae --m 16 --beta 1}}}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth]{vae_m16_b1_reconstructions.png}\\[2pt]
+\includegraphics[width=0.86\linewidth]{vae_m16_b1_interpolation.png}
+\caption{Haut : dix images de test (ligne 1) et leurs reconstructions (ligne 2). Bas : interpolation entre un 1 et un 7 de test.}
+\end{figure}
+
+Les images g\'en\'er\'ees sont en grande partie des chiffres reconnaissables ; quelques-unes sont
+mal form\'ees ou floues. L'interpolation d\'eforme un 1 en 7 de fa\c{c}on progressive : le trait
+s'incline, puis la barre du haut appara\^it vers le milieu (images 4 \`a 6), et les images
+interm\'ediaires restent plausibles.
+
+\subsection*{7.5 Bornes pond\'er\'ees par importance}
+\texttt{borne\_iwae} calcule $\log w_k=\log p_\theta(x\mid z_k)+\log p(z_k)-\log q_\phi(z_k\mid x)$
+puis $\mathcal L_K=\mathrm{logsumexp}_k(\log w_k)-\log K$, moyenn\'e sur 1\,000 images de test.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{crrrr}
+\toprule
+$m$ & $-\mathcal L$ (ELBO, test complet) & $\mathcal L_1$ & $\mathcal L_{10}$ & $\mathcal L_{100}$\\
+\midrule
+2  & $-135{,}72$ & $-136{,}31$ & $-134{,}03$ & $-133{,}02$\\
+16 & $-83{,}45$  & $-83{,}39$  & $-79{,}80$  & $-78{,}30$\\
+\bottomrule
+\end{tabular}
+\caption{ELBO et bornes $\mathcal L_K$ (nats par image, test).}
+\end{table}
+
+\textbf{Ordre.} On a bien $\mathcal L_1<\mathcal L_{10}<\mathcal L_{100}$ pour $m=2$ comme pour $m=16$, ce
+qui est l'ordre pr\'evu par l'exercice~5 : $\mathcal L_K$ augmente avec $K$ et reste en dessous de $\log p_\theta(x)$.
+De $\mathcal L_1$ \`a $\mathcal L_{100}$ on gagne $3{,}3$ nats ($m=2$) et $5{,}1$ nats ($m=16$).
+\textbf{Meilleure estimation de $\log p_\theta(x)$ :} $\mathcal L_{100}$ (la plus grande des trois,
+donc la borne la plus serr\'ee) : $-133{,}0$ pour $m=2$ et $-78{,}3$ pour $m=16$.
+
+\textbf{Pourquoi $\mathcal L_1$ est proche de $\mathcal L$ sans lui \^etre \'egale ?}
+Pour $K=1$ la borne se r\'eduit \`a $\mathbb E_q[\log w]$, qui est exactement l'ELBO : les deux ont
+la m\^eme esp\'erance. Mais ce sont deux estimations : $\mathcal L_1$ est un estimateur de
+Monte-Carlo avec un seul tirage $z$ sur 1\,000 images seulement, alors que l'ELBO utilise la KL en forme close
+sur les 10\,000 images de test. L'\'ecart ($0{,}06$ nat pour $m=16$, $0{,}59$ nat pour $m=2$) est du bruit d'estimation, pas une
+diff\'erence de nature.
+
+% =====================================================================
+\section{Exercice 8 --- Compromis $\beta$ et effondrement du post\'erieur}
+
+\subsection*{8.1 et 8.2 Tableau ($m=16$)}
+\texttt{unites\_actives} est compl\'et\'ee : $A_u=\mathrm{Var}_x(\mu_u(x))$ (variance de la moyenne a posteriori sur les images de test),
+unit\'e active si $A_u>10^{-2}$. La colonne $-\mathcal L$ est calcul\'ee avec $\beta=1$, pour comparer les mod\`eles.
+\cel{Exercice 8, tableau final}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{crrrrc}
+\toprule
+$\beta$ & Reconstruction & KL & $-\mathcal L$ ($\beta=1$) & $\mathcal L_{100}$ & Unit\'es actives (sur 16)\\
+\midrule
+0,1 & 45,93 & 51,79 & 97,72  & $-91{,}82$ & 16\\
+0,5 & 50,56 & 32,61 & 83,17  & $-77{,}46$ & 15\\
+1   & 60,77 & 22,68 & 83,45  & $-78{,}30$ & 12\\
+2   & 75,35 & 15,18 & 90,54  & $-84{,}19$ & 9\\
+4   & 92,38 & 10,09 & 102,47 & $-93{,}73$ & 7\\
+\bottomrule
+\end{tabular}
+\caption{Effet de $\beta$ sur le test (nats par image).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{vae_m16_b0p1_echantillons.png}\hfill
+\includegraphics[width=0.48\linewidth]{vae_m16_b4_echantillons.png}
+\caption{64 images g\'en\'er\'ees. Gauche : $\beta=0{,}1$. Droite : $\beta=4$.}
+\end{figure}
+
+\textbf{Lecture.} Quand $\beta$ augmente, la KL baisse ($51{,}8\to10{,}1$), la reconstruction
+se d\'et\'eriore ($45{,}9\to92{,}4$) et le nombre d'unit\'es actives diminue ($16\to7$).
+Le meilleur $-\mathcal L$ et le meilleur $\mathcal L_{100}$ sont obtenus pour $\beta=0{,}5$
+(l\'eg\`erement meilleur que $\beta=1$ : 83,17 contre 83,45 ; cet \'ecart est petit et vient d'une seule
+ex\'ecution, il ne faut pas lui donner trop de poids). \`A vue d'\oe il, les images de $\beta=0{,}1$ sont plus
+vari\'ees mais plusieurs ont des traits irr\'eguliers, celles de $\beta=4$ sont plus lisses et plus
+«\,moyennes\,».
+
+\subsection*{8.3 Discussion}
+\begin{itemize}
+\item \textbf{Compression} : on veut une reconstruction fid\`ele pour peu d'information stock\'ee.
+Si la fid\'elit\'e prime, un $\beta$ petit ($0{,}1$ \`a $0{,}5$) donne la meilleure reconstruction ; si le co\^ut
+du code (la KL) prime, il faut un $\beta$ plus grand. Mon choix : $\beta=0{,}5$, bon compromis (meilleur $-\mathcal L$).
+\item \textbf{G\'en\'eration} : on veut que les tirages de la loi a priori donnent de bons chiffres.
+Je choisirais $\beta$ entre $0{,}5$ et $1$ : ce sont les meilleurs $\mathcal L_{100}$, et la loi
+des codes reste proche de $\mathcal N(0,I)$, ce que $\beta=0{,}1$ garantit moins.
+\item \textbf{Facteurs interpr\'etables} : un $\beta>1$ ($2$ \`a $4$) pousse les coordonn\'ees \`a
+rester ind\'ependantes et ne garde que les plus utiles (7 \`a 9 unit\'es actives), ce qui
+aide l'interpr\'etation, au prix d'une reconstruction plus floue. Je n'ai pas test\'e l'interpr\'etabilit\'e
+elle-m\^eme (pas de balayage d'une coordonn\'ee), ce choix repose donc sur la th\'eorie.
+\end{itemize}
+
+\textbf{Effondrement du post\'erieur.} C'est le cas d'une coordonn\'ee $u$ pour laquelle
+$q_\phi(z_u\mid x)\approx\mathcal N(0,1)$ pour tout $x$ : elle ne porte plus d'information
+(KL de cette coordonn\'ee proche de 0, variance de $\mu_u(x)$ presque nulle) et le d\'ecodeur
+l'ignore. \textbf{Observ\'e ?} Oui, en partie : avec $m=16$, $4$ unit\'es sur 16 sont
+inactives pour $\beta=1$, $9$ pour $\beta=4$ (seulement 7 actives), 1 pour $\beta=0{,}5$ et aucune pour $\beta=0{,}1$.
+Ce n'est pas un effondrement total : le mod\`ele continue d'utiliser au moins 7 coordonn\'ees
+et reconstruit des chiffres reconnaissables. Pour $m=2$, les 2 unit\'es sont actives.
+
+% =====================================================================
+\section{Exercice 9 --- Synth\`ese}
+
+\subsection*{9.1 Auto-encodeur ou VAE ?}
+\textbf{Choisir un auto-encodeur} quand on veut seulement coder et reconstruire : compression,
+extraction de caract\'eristiques, d\'ebruitage, d\'etection d'anomalies. Il reconstruit mieux
+\`a dimension \'egale (perte d'entra\^inement finale pour $m=16$ : $40{,}7$ pour l'AE contre $58{,}6$ pour la
+reconstruction du VAE, \`a lire avec prudence car les deux ne sont pas mesur\'es de la m\^eme fa\c{c}on),
+et il bat l'ACP (exercice~6). Son d\'efaut : l'espace latent n'est pas r\'egularis\'e (nuage \'etal\'e, vides),
+on ne peut donc pas tirer de $z$ au hasard pour g\'en\'erer.
+
+\textbf{Choisir un VAE} quand on veut g\'en\'erer, interpoler ou disposer d'un mod\`ele probabiliste :
+l'espace latent est continu et proche de $\mathcal N(0,I)$ (grille de d\'ecodage sans zone absurde,
+interpolation 1$\to$7 progressive), on obtient une estimation de $\log p_\theta(x)$ (bornes $\mathcal L_K$),
+et $\beta$ permet de r\'egler le compromis entre fid\'elit\'e et r\'egularit\'e. Le prix : des
+reconstructions plus floues (rec. test $60{,}8$ nats) et un risque d'unit\'es inactives.
+
+\textbf{Limites de l'\'etude.}
+(1) Une seule graine et une seule ex\'ecution par r\'eglage, sans barre d'erreur : les petits \'ecarts
+(par exemple $\beta=0{,}5$ contre $\beta=1$) ne sont pas fiables.
+(2) 20 \'epoques seulement, alors que les courbes baissent encore ; images binaris\'ees (seuil 0,5) et
+architecture fixe : les conclusions valent pour ce cadre.
+(3) Les bornes $\mathcal L_K$ sont estim\'ees sur 1\,000 images et la qualit\'e de g\'en\'eration est
+jug\'ee \`a l'\oe il, sans mesure chiffr\'ee.
+(4) La d\'etection d'anomalies n'est test\'ee que sur deux classes.
+
+\subsection*{9.2 Qualit\'e du rapport}
+Chaque r\'esultat renvoie \`a la cellule du carnet qui le produit. Les figures sont celles produites par le script (dossier \texttt{resultats}).
+% \paragraph{D\'eclaration d'aide.} A COMPLETER : indiquer ici les aides utilis\'ees (outil d'IA, camarades, documentation).
+
+% =====================================================================
+\section*{Bonus B1 --- D\'etection d'anomalies}
+Le mode \texttt{anomalie} est compl\'et\'e : le score est l'erreur quadratique moyenne de reconstruction de chaque
+image de test par un AE ($m=16$) entra\^in\'e sans la classe test\'ee. L'AUC mesure la capacit\'e du score \`a
+s\'eparer la classe cach\'ee des autres. \cel{Bonus B1}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{cc}
+\toprule
+Classe cach\'ee & AUC\\
+\midrule
+0 & 0,929\\
+7 & 0,679\\
+\bottomrule
+\end{tabular}
+\caption{AUC de la d\'etection du chiffre cach\'e (test).}
+\end{table}
+
+\textbf{Commentaire.} Le 0 est bien d\'etect\'e (0,93), le 7 beaucoup moins (0,68), qui reste mieux que le hasard (0,5).
+Une explication plausible, que je n'ai pas v\'erifi\'ee : le 0 est une boucle ferm\'ee qui ressemble peu aux autres
+chiffres, donc l'AE qui ne l'a jamais vu le reconstruit mal ; le 7 ressemble au 1 et au 9, que l'AE a
+appris, il est donc assez bien reconstruit. De plus, une erreur quadratique d\'epend de la quantit\'e d'encre :
+un chiffre fin comme le 7 a peu de pixels \`a~1 et donc peu d'erreur possible. La difficult\'e de
+la d\'etection d\'epend de la classe choisie.
+
+% =====================================================================
+\section*{R\'esum\'e global en fran\c{c}ais simple}
+\begin{itemize}
+\item \textbf{Auto-encodeur (AE)} : un r\'eseau qui compresse une image en quelques nombres puis la
+reconstruit. Il reconstruit mieux que l'ACP : $-30\,\%$ d'erreur avec 2 nombres, $-59\,\%$ avec 16.
+\item \textbf{D\'ebruitage} : l'AE enl\`eve bien le bruit (erreur divis\'ee par 4,5) et r\'epare assez bien
+les pixels effac\'es (divis\'ee par 2,7). Les deux donnent \`a peu pr\`es la m\^eme erreur finale ; le masquage est
+plus dur parce que l'information est vraiment perdue.
+\item \textbf{VAE} : on lui ajoute une contrainte pour que les codes ressemblent \`a une loi normale.
+On peut alors tirer un code au hasard et obtenir un nouveau chiffre, ou passer doucement d'un chiffre
+\`a un autre. En contrepartie, les images sont un peu plus floues.
+\item \textbf{Pendant l'entra\^inement du VAE}, l'erreur de reconstruction baisse et la KL monte :
+le r\'eseau «\,paie\,» l'information qu'il met dans le code.
+\item \textbf{Bornes IWAE} : plus on prend d'\'echantillons ($K=1,10,100$), plus l'estimation du
+logarithme de la vraisemblance est proche de la valeur r\'eelle. La meilleure estimation est $\mathcal L_{100}$
+($-78{,}3$ pour $m=16$).
+\item \textbf{Choix de $\beta$} : petit $\beta$ = bonnes reconstructions mais code moins r\'egulier ;
+grand $\beta$ = code tr\`es r\'egulier mais images plus floues. Les meilleurs scores sont pour $\beta$ autour de
+$0{,}5$--$1$. Avec $\beta$ grand, certaines coordonn\'ees du code ne servent plus (effondrement
+partiel du post\'erieur : 9 coordonn\'ees inutiles sur 16 pour $\beta=4$).
+\item \textbf{Anomalies} : l'AE peut d\'etecter un chiffre qu'il n'a jamais vu en regardant l'erreur
+de reconstruction : tr\`es bien pour le 0 (AUC 0,93), moyennement pour le 7 (0,68).
+\item \textbf{Limites} : une seule graine, 20 \'epoques, images binaris\'ees ; les petits \'ecarts ne sont
+pas \`a prendre au s\'erieux.
+\end{itemize}
+
+\end{document}
